@@ -45,18 +45,35 @@ def dft(signal):
 
 
 def _fft_rec(x, sign):
-    """Recursive radix-2 Cooley-Tukey. len(x) must be a power of two."""
+    """Iterative radix-2 Cooley-Tukey (same divide-and-conquer idea, no recursion).
+
+    1. reorder the samples by bit-reversed index (the leaves of the recursion tree);
+    2. merge blocks of size 2, 4, 8, ... with the butterfly  (e + w*o, e - w*o).
+    len(x) must be a power of two. O(n log n).
+    """
     n = len(x)
-    if n == 1:
-        return x[:]
-    even = _fft_rec(x[0::2], sign)
-    odd = _fft_rec(x[1::2], sign)
-    out = [0j] * n
-    for k in range(n // 2):
-        t = cmath.exp(sign * 2j * math.pi * k / n) * odd[k]
-        out[k] = even[k] + t
-        out[k + n // 2] = even[k] - t
-    return out
+    a = x[:]
+    j = 0
+    for i in range(1, n):
+        bit = n >> 1
+        while j & bit:
+            j ^= bit
+            bit >>= 1
+        j |= bit
+        if i < j:
+            a[i], a[j] = a[j], a[i]
+    size = 2
+    while size <= n:
+        half = size // 2
+        roots = [cmath.exp(sign * 2j * math.pi * k / size) for k in range(half)]
+        for start in range(0, n, size):
+            for k in range(half):
+                e = a[start + k]
+                t = roots[k] * a[start + k + half]
+                a[start + k] = e + t
+                a[start + k + half] = e - t
+        size *= 2
+    return a
 
 
 def fft(signal):
